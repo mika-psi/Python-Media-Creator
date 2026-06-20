@@ -132,7 +132,7 @@ if os_name=='fedora':
         chosen_flavor=menu_map[flavor]
         BASE_URL="https://dl.fedoraproject.org/pub/fedora/linux/releases"
         response_fedora_version = requests.get(BASE_URL, allow_redirects=True)
-        response_fedora_version.raise_for_status()  # Ensures the request succeeded
+        response_fedora_version.raise_for_status()  
         html_content=response_fedora_version.text
         matches = re.findall(r'[0-9]{2}/', response_fedora_version.text)
         numbers = [int(match.replace('/', '')) for match in matches]
@@ -151,21 +151,23 @@ if os_name=='fedora':
         fedora_links = [
             urljoin(latest_fedora_url, f_link) 
             for f_link in raw_fedora_links 
-            if not f_link.startswith('?')   # Removes the column sorting filters
+            if not f_link.startswith('?')   
             and not f_link.endswith('/') 
-            and not f_link.endswith('.iso')
         ]
         print("--- Found Links ---")
         for f in fedora_links:
             print(f)
         confirmation_fedora=input('Please verify the links. If you have verified the authenticity of the links, enter y to proceed or n to abort.\n If you notice a domain that doesn\'nt belong to fedoraproject.org, the page has been comrpomised, please abort.')
         if confirmation_fedora in ['y', 'yes']:
-            try:
-                for f in fedora_links:
-                    sp.run(['curl', '-O', 'https://fedoraproject.org/fedora.gpg'], check=True)
-                    sp.run(['curl', '-O', f])
-            except sp.CalledProcessError as fedora_url_error:
-                    print(f'process failed with exit code:{fedora_url_error.returncode}')
+            fedora_hash_files=list(Path(".").glob("*-CHECKSUM"))
+            fedora_iso_file=list(Path('.').glob('*.iso'))
+            if not fedora_iso_file:
+                try:
+                    for f in fedora_links:
+                        sp.run(['curl', '-O', 'https://fedoraproject.org/fedora.gpg'], check=True)
+                        sp.run(['curl', '-O', f])
+                except sp.CalledProcessError as fedora_url_error:
+                        print(f'process failed with exit code:{fedora_url_error.returncode}')
                 
             try:
                 if Path("fedora.gpg").is_file():
@@ -177,8 +179,6 @@ if os_name=='fedora':
             except sp.CalledProcessError as fedora_import_error:
                 print(f'Import failed with error code {fedora_import_error.returncode}')
             try:
-                fedora_hash_files=list(Path(".").glob("*-CHECKSUM"))
-                fedora_iso_file=list(Path('.').glob('*.iso'))
                 if fedora_hash_files:
                     fedora_hash=fedora_hash_files[0]
                     print(f'Found file: {fedora_hash.name}')
@@ -202,18 +202,15 @@ if os_name=='fedora':
         else:
             print('Aborting process...')
 elif os_name in ['arch','Arch_Linux']:
-    try:
-        arch_files=list(Path('.').glob('*archlinux-x86_64.iso'))
-        arch_hash_files=list(Path('.').glob("*sha256sums.txt"))
-        if not arch_files:
+    arch_files=list(Path('.').glob('*archlinux-x86_64.iso'))
+    arch_hash_files=list(Path('.').glob("*sha256sums.txt"))
+    if not arch_files:
+        try:
             sp.run(['curl', '-O', 'https://geo.mirror.pkgbuild.com/iso/latest/archlinux-x86_64.iso.sig'], check=True)
             sp.run(['curl', '-O', 'https://geo.mirror.pkgbuild.com/iso/latest/archlinux-x86_64.iso'],check=True)
             sp.run(['curl', '-O', 'https://geo.mirror.pkgbuild.com/iso/latest/sha256sums.txt'],check=True)
-    except sp.CalledProcessError as e:
-        if e.returncode==1:
-            print('failed')
-        else:
-            print('process aborted, try again')
+        except sp.CalledProcessError as error_arch:
+            print(f'process failed with exit code {error_arch.returncode}')
     try:
         sp.run(['gpg', '--keyserver', 'hkps://keyserver.ubuntu.com',  '--recv-keys', '3E80CA1A8B89F69CBA57D98A76A5EF9054449A5C'])
 
@@ -223,8 +220,6 @@ elif os_name in ['arch','Arch_Linux']:
         else:
             print('aborted')
     try:
-        arch_files=list(Path('.').glob('*archlinux-x86_64.iso'))
-        arch_hash_files=list(Path('.').glob("*sha256sums.txt"))
         if arch_files:
             arch_iso=arch_files[0]
             arch_hash=arch_hash_files[0]
@@ -258,7 +253,7 @@ elif os_name=='debian':
     debian_links = {
         urljoin(debian_url, d_link) 
         for d_link in raw_debian_links 
-        if not d_link.startswith('?')   # Removes the column sorting filters
+        if not d_link.startswith('?')  
         and not d_link.endswith('/') 
         and 'edu' not in d_link
         and 'mac' not in d_link
@@ -267,30 +262,26 @@ elif os_name=='debian':
         and 'faq' not in d_link
         and 'verify' not in d_link
         and 'layout' not in d_link
-        and 'iso' not in d_link
     }
     print("--- Found Links ---")
     for d in debian_links:
         print(d)
     confirmation_debian=input('Please verify the links. If you have verified the authenticity of the links, enter y to proceed or n to abort. If you notice a domain that doesn\'nt belong to debian.org, the page has been comrpomised, please abort.')
     if confirmation_debian=='y':
-        try:
-            for d in debian_links:
-                sp.run(['curl', '-O', d])
-        except sp.CalledProcessError as e:
-                if e.returncode==1:
-                    print('failed')
-                else:
-                    print('process aborted, try again')
+        debian_hash_file=list(Path(".").glob("*SHA256SUMS"))
+        debian_iso_file=list(Path('.').glob('*.iso'))
+        if not debian_iso_file:
+            try:
+                for d in debian_links:
+                    sp.run(['curl', '-O', d])
+            except sp.CalledProcessError as e:
+                    print(f'process failed with exit code {e.returncode}')
         try:
             sp.run(['gpg', '--keyserver', 'keyring.debian.org', '--recv-keys', 'DF9B9C49EAA9298432589D76DA87E80D6294BE9B'],check=True)
         except sp.CalledProcessError as err:
             print('failed')  
 
         try:
-            debian_hash_file=list(Path(".").glob("*SHA256SUMS"))
-            debian_iso_file=list(Path('.').glob('*.iso'))
-
             if debian_hash_file:
                 debian_hash=debian_hash_file[0]
                 print(f'Found file: {debian_hash.name}')
